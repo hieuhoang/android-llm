@@ -84,8 +84,9 @@ compiled APK, not subsequent Flutter hot reloads.
 
 On Android 10 or later, the app downloads models from Hugging Face to
 the public Downloads folder using Android's Download Manager. It verifies each
-download's SHA-256 checksum once, then reuses that result unless the download,
-expected checksum, or file metadata changes. Files are read directly; the app
+download's SHA-256 checksum once, then reuses that result unless the download or
+expected checksum changes. Later modifications to a verified file are not
+detected by checksum verification. Files are read directly; the app
 does not keep a private copy. Qwen3 is 639 MB; Omni's model and optional shared projector total about 2.92 GB
 (Q2), 3.64 GB (Q4), or 5.15 GB (Q8), and can exceed the tablet's available
 memory. Lower quantization saves memory but can reduce quality; Q4 and Q8 need
@@ -106,8 +107,10 @@ up to 512 output tokens, and, when enabled, a
 answers may be cut off; thinking mode can be slower.
 
 On Linux desktop, models are stored in the application's support directory.
-Incomplete downloads resume on the next attempt, and each model's SHA-256
-checksum is verified before loading.
+Incomplete downloads resume on the next attempt. Each model's SHA-256 checksum
+is verified after download and the result is cached for later loads; an
+existing model without a cached result is verified once. Later modifications
+to a verified file are not detected by checksum verification.
 
 Omni accepts selected JPG, PNG, GIF or BMP images, WAV, MP3 or FLAC audio files,
 and microphone recordings. Selected media and recordings are copied to the

@@ -90,6 +90,93 @@ void main() {
     expect(requestCount, 1);
   });
 
+  test('reuses verified model without rehashing on a new store', () async {
+    final path = await store.obtain(
+      artifact,
+      completedBytes: 0,
+      totalBytes: artifact.size,
+      onProgress: (_) {},
+      cancelToken: ModelDownloadCancelToken(),
+    );
+    final changedBytes = List<int>.of(modelBytes)..[0] ^= 0xff;
+    await File(path).writeAsBytes(changedBytes);
+    final newStore = LinuxModelStore(
+      supportDirectoryProvider: () async => supportDirectory,
+      uriProvider: (artifact) => Uri(
+        scheme: 'http',
+        host: InternetAddress.loopbackIPv4.address,
+        port: server.port,
+        path: '/${artifact.filename}',
+      ),
+    );
+    expect(
+      await newStore.obtain(
+        artifact,
+        completedBytes: 0,
+        totalBytes: artifact.size,
+        onProgress: (_) {},
+        cancelToken: ModelDownloadCancelToken(),
+      ),
+      path,
+    );
+    expect(await File(path).readAsBytes(), changedBytes);
+    expect(requestCount, 1);
+  });
+
+  test(
+    'verifies existing model once when verification cache is missing',
+    () async {
+      final modelDirectory = Directory('${supportDirectory.path}/models');
+      await modelDirectory.create(recursive: true);
+      final modelFile = File('${modelDirectory.path}/${artifact.filename}');
+      await modelFile.writeAsBytes(modelBytes);
+      await store.obtain(
+        artifact,
+        completedBytes: 0,
+        totalBytes: artifact.size,
+        onProgress: (_) {},
+        cancelToken: ModelDownloadCancelToken(),
+      );
+      expect(
+        await File('${modelFile.path}.sha256').readAsString(),
+        artifact.sha256,
+      );
+      expect(requestCount, 0);
+    },
+  );
+
+  test(
+    'invalidates cached verification when expected checksum changes',
+    () async {
+      await store.obtain(
+        artifact,
+        completedBytes: 0,
+        totalBytes: artifact.size,
+        onProgress: (_) {},
+        cancelToken: ModelDownloadCancelToken(),
+      );
+      final changedArtifact = ModelArtifact(
+        key: artifact.key,
+        repository: artifact.repository,
+        revision: artifact.revision,
+        filename: artifact.filename,
+        sha256: List.filled(64, '0').join(),
+        size: artifact.size,
+      );
+      await expectLater(
+        store.obtain(
+          changedArtifact,
+          completedBytes: 0,
+          totalBytes: changedArtifact.size,
+          onProgress: (_) {},
+          cancelToken: ModelDownloadCancelToken(),
+        ),
+        throwsStateError,
+      );
+      expect(requestCount, 2);
+    },
+  );
+
   test('resumes a partial download', () async {
     final modelDirectory = Directory(
       '${supportDirectory.path}${Platform.pathSeparator}models',

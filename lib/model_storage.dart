@@ -83,13 +83,22 @@ class LinuxModelStore implements AppModelFileStore {
       final modelFile = File(
         '${modelDirectory.path}${Platform.pathSeparator}${artifact.filename}',
       );
+      final verificationFile = File('${modelFile.path}.sha256');
       if (await modelFile.exists()) {
+        final verified =
+            await verificationFile.exists() &&
+            await verificationFile.readAsString() == artifact.sha256;
         if (await modelFile.length() == artifact.size &&
-            await _hasExpectedChecksum(modelFile, artifact.sha256)) {
+            (verified ||
+                await _hasExpectedChecksum(modelFile, artifact.sha256))) {
+          if (!verified) {
+            await verificationFile.writeAsString(artifact.sha256, flush: true);
+          }
           return modelFile.path;
         }
         await modelFile.delete();
       }
+      if (await verificationFile.exists()) await verificationFile.delete();
 
       final partialFile = File('${modelFile.path}.part');
       var offset = await partialFile.exists() ? await partialFile.length() : 0;
@@ -98,7 +107,9 @@ class LinuxModelStore implements AppModelFileStore {
         offset = 0;
       } else if (offset == artifact.size) {
         if (await _hasExpectedChecksum(partialFile, artifact.sha256)) {
-          return (await partialFile.rename(modelFile.path)).path;
+          final path = (await partialFile.rename(modelFile.path)).path;
+          await verificationFile.writeAsString(artifact.sha256, flush: true);
+          return path;
         }
         await partialFile.delete();
         offset = 0;
@@ -157,7 +168,9 @@ class LinuxModelStore implements AppModelFileStore {
         throw StateError('Checksum mismatch for ${artifact.filename}.');
       }
       checkCancelled();
-      return (await partialFile.rename(modelFile.path)).path;
+      final path = (await partialFile.rename(modelFile.path)).path;
+      await verificationFile.writeAsString(artifact.sha256, flush: true);
+      return path;
     } finally {
       if (identical(_activeClient, client)) _activeClient = null;
       client.close(force: cancelToken.isCancelled);

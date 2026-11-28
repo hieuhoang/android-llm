@@ -74,9 +74,11 @@ class MainActivity : FlutterActivity() {
                                                 "${stat.st_ctim.tv_sec}:${stat.st_ctim.tv_nsec}"
                                         }
                                         val cacheKey = "verified_$name"
+                                        val verifiedDownload = "$id:$expected"
                                         var initialIdentity = identity()
                                         check(generation == verificationGeneration.get()) { "Model verification stopped." }
-                                        if (preferences.getString(cacheKey, null) == initialIdentity) {
+                                        val cached = preferences.getString(cacheKey, null)
+                                        if (cached == verifiedDownload || cached?.startsWith("$verifiedDownload:") == true) {
                                             Log.i("ModelVerification", "Reusing verified download: $name")
                                             expected
                                         } else {
@@ -102,7 +104,7 @@ class MainActivity : FlutterActivity() {
                                                 }
                                                 val actual = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
                                                 check(actual == expected) { "Checksum mismatch for $name." }
-                                                check(preferences.edit().putString(cacheKey, initialIdentity).commit()) {
+                                                check(preferences.edit().putString(cacheKey, verifiedDownload).commit()) {
                                                     "Could not save model verification."
                                                 }
                                                 Log.i("ModelVerification", "Verified download: $name")
