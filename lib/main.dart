@@ -86,7 +86,7 @@ class _PromptScreenState extends State<PromptScreen> {
   bool _useGpu = false;
   bool _loadProjector = true;
   bool _stagedMultimodal = false;
-  bool _downsizeImages = false;
+  bool _downsizeImages = true;
   bool _cancelled = false;
   bool _sendingEmail = false;
   double? _progress;

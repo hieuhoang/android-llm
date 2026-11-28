@@ -859,7 +859,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final checkbox = find.byKey(const Key('downsize-images-checkbox'));
-    expect(tester.widget<CheckboxListTile>(checkbox).value, isFalse);
+    expect(tester.widget<CheckboxListTile>(checkbox).value, isTrue);
     await tester.ensureVisible(find.text('Add image'));
     await tester.tap(find.text('Add image'));
     await tester.pumpAndSettle();
@@ -872,8 +872,8 @@ void main() {
     await tester.tap(find.text('Add audio file'));
     await tester.pumpAndSettle();
     expect(media.resizeChoices, [
-      (AttachmentKind.image, false),
       (AttachmentKind.image, true),
+      (AttachmentKind.image, false),
       (AttachmentKind.audio, false),
     ]);
   });

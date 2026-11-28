@@ -90,7 +90,8 @@ does not keep a private copy. Qwen3 is 639 MB; Omni's model and optional shared 
 (Q2), 3.64 GB (Q4), or 5.15 GB (Q8), and can exceed the tablet's available
 memory. Lower quantization saves memory but can reduce quality; Q4 and Q8 need
 substantially more memory than Q2. Downloads are retained when switching models,
-and the projector is reused. The system can
+and the Q8 projector is shared across all three Omni model quantizations. Its
+Q8 label refers to the projector, not the language model. The system can
 continue downloading while the app is closed. After
 download, prompts and generation stay on the device. The screen stays on while
 loading or generating; keeping the app in the foreground reduces the chance of
@@ -112,8 +113,8 @@ Omni accepts selected JPG, PNG, GIF or BMP images, WAV, MP3 or FLAC audio files,
 and microphone recordings. Selected media and recordings are copied to the
 app's temporary storage for the current conversation and deleted when the app
 closes normally. Longer audio and images consume context and memory.
-Enable **Downsize large images** before selecting an image to limit its longest
-edge to 1024 pixels while keeping its aspect ratio. Smaller images are left
+**Downsize large images** is enabled by default and limits the longest edge to
+1024 pixels while keeping the aspect ratio. Smaller images are left
 unchanged. Larger images are saved as PNG using their first frame; the original
 file is not modified. The setting affects newly selected images only.
 
