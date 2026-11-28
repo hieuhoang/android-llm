@@ -276,11 +276,6 @@ class LocalTextGenerator implements TextGenerator {
     if (!withProjector && attachments.isNotEmpty) {
       throw ArgumentError('Image and audio input requires the Omni projector.');
     }
-    if (useAgent && attachments.isNotEmpty) {
-      throw ArgumentError(
-        'The offline agent supports text only. Remove attachments to use it.',
-      );
-    }
     _session.maxContextTokens = _contextSizeFor(model);
     if (!withProjector) {
       final history = _session.history;
@@ -301,19 +296,17 @@ class LocalTextGenerator implements TextGenerator {
         );
       }
     }
-    if (useAgent &&
-        _session.history.any(
-          (message) => message.parts.any(
-            (part) => part is LlamaImageContent || part is LlamaAudioContent,
-          ),
-        )) {
-      throw ArgumentError(
-        'The offline agent supports text only. Clear the conversation or turn off the projector to replace previous media with placeholders.',
-      );
-    }
     final previousHistory = _session.history;
     final answer = StringBuffer();
     final thinking = model == ModelChoice.qwen3 && enableReasoning;
+    final parts = <LlamaContentPart>[
+      LlamaTextContent(prompt),
+      for (final attachment in attachments)
+        if (attachment.kind == AttachmentKind.image)
+          LlamaImageContent(path: attachment.path)
+        else
+          LlamaAudioContent(path: attachment.path),
+    ];
     var restorePreviousHistory = false;
     try {
       final params = GenerationParams(
@@ -327,7 +320,7 @@ class LocalTextGenerator implements TextGenerator {
       if (useAgent) {
         final result = await _agent.run(
           _session,
-          prompt,
+          parts,
           enableThinking: thinking,
           genericToolPrompt: model != ModelChoice.qwen3,
           params: params,
@@ -359,14 +352,7 @@ class LocalTextGenerator implements TextGenerator {
         }
       }
       await for (final chunk in _session.create(
-        [
-          LlamaTextContent(prompt),
-          for (final attachment in attachments)
-            if (attachment.kind == AttachmentKind.image)
-              LlamaImageContent(path: attachment.path)
-            else
-              LlamaAudioContent(path: attachment.path),
-        ],
+        parts,
         enableThinking: thinking,
         params: params,
       )) {

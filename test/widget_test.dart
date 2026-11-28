@@ -181,9 +181,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('Omni agent is selectable and blocks current attachments', (
-    tester,
-  ) async {
+  testWidgets('Omni agent accepts image attachments', (tester) async {
     final generator = FakeGenerator()..loading.complete();
     await tester.pumpWidget(
       LlmTextApp(generator: generator, media: FakeMediaInput()),
@@ -198,22 +196,18 @@ void main() {
     await tester.ensureVisible(find.text('Add image'));
     await tester.tap(find.text('Add image'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('turn off the offline agent'), findsOneWidget);
+    await tester.ensureVisible(find.text('Generate'));
     expect(
       tester
           .widget<FilledButton>(find.widgetWithText(FilledButton, 'Generate'))
           .onPressed,
-      isNull,
+      isNotNull,
     );
-    await tester.ensureVisible(find.byTooltip('Remove attachment'));
-    await tester.tap(find.byTooltip('Remove attachment'));
-    await tester.enterText(find.byKey(const Key('prompt-input')), 'What time?');
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Generate'));
     await tester.tap(find.text('Generate'));
     await tester.pump();
     expect(generator.useAgent, isTrue);
     expect(generator.model, ModelChoice.omniQ2);
+    expect(generator.attachments!.single.kind, AttachmentKind.image);
     await generator.output!.close();
     await tester.pump();
   });

@@ -75,7 +75,7 @@ class LocalAgent {
 
   Future<LlamaToolLoopResult> run(
     ChatSession session,
-    String prompt, {
+    List<LlamaContentPart> parts, {
     required bool enableThinking,
     required bool genericToolPrompt,
     required GenerationParams params,
@@ -101,8 +101,8 @@ class LocalAgent {
       ].join('\n\n');
     }
     try {
-      return await session.sendWithTools(
-        prompt,
+      return await session.completeWithTools(
+        parts,
         tools: availableTools,
         maxRounds: 3,
         enableThinking: enableThinking,

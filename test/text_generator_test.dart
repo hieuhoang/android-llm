@@ -215,35 +215,46 @@ void main() {
   }
 
   test(
-    'agent rejects current and previous media without losing history',
+    'agent keeps image and audio across tool calls and follow-up turns',
     () async {
-      final engine = RecordingEngine()..replies.addAll(['Seen', 'Answer']);
+      final engine = RecordingEngine()
+        ..replies.addAll(['', 'Seen', 'Follow-up', 'Text-only'])
+        ..toolCalls.add([toolCall('get_current_time', '{}')]);
       final generator = LocalTextGenerator(engine: engine);
       const image = PromptAttachment(
         kind: AttachmentKind.image,
         path: '/test/image.jpg',
         name: 'image.jpg',
       );
-      await expectLater(
-        generator
-            .generate(
-              'Describe',
-              model: ModelChoice.omniQ2,
-              useAgent: true,
-              attachments: [image],
-            )
-            .drain<void>(),
-        throwsArgumentError,
+      const audio = PromptAttachment(
+        kind: AttachmentKind.audio,
+        path: '/test/audio.wav',
+        name: 'audio.wav',
       );
       await generator
-          .generate('Describe', model: ModelChoice.omniQ2, attachments: [image])
+          .generate(
+            'Describe',
+            model: ModelChoice.omniQ2,
+            useAgent: true,
+            attachments: [image, audio],
+          )
           .drain<void>();
-      await expectLater(
-        generator
-            .generate('Follow up', model: ModelChoice.omniQ2, useAgent: true)
-            .drain<void>(),
-        throwsArgumentError,
+      for (final request in engine.requests) {
+        expect(request[1].parts.map((part) => part.runtimeType), [
+          LlamaTextContent,
+          LlamaImageContent,
+          LlamaAudioContent,
+        ]);
+      }
+      expect(
+        engine.requests[1].last.parts.single,
+        isA<LlamaToolResultContent>(),
       );
+      await generator
+          .generate('Follow up', model: ModelChoice.omniQ2, useAgent: true)
+          .drain<void>();
+      expect(engine.requests.last[1].parts[1], isA<LlamaImageContent>());
+      expect(engine.requests.last[1].parts[2], isA<LlamaAudioContent>());
       await generator
           .generate(
             'Follow up',
@@ -252,9 +263,46 @@ void main() {
             useAgent: true,
           )
           .drain<void>();
-      expect(engine.requests.last[1].content, 'Describe\n[Image attached]');
+      expect(
+        engine.requests.last[1].content,
+        'Describe\n[Image attached]\n[Audio attached]',
+      );
     },
   );
+
+  test('failed image agent turn restores earlier media history', () async {
+    final engine = RecordingEngine()
+      ..replies.addAll(['Seen', '', 'Follow-up'])
+      ..toolCalls.addAll([
+        [],
+        [toolCall('unknown_tool', '{}')],
+      ]);
+    final generator = LocalTextGenerator(engine: engine);
+    const image = PromptAttachment(
+      kind: AttachmentKind.image,
+      path: '/test/image.jpg',
+      name: 'image.jpg',
+    );
+    await generator
+        .generate('Describe', model: ModelChoice.omniQ2, attachments: [image])
+        .drain<void>();
+    await expectLater(
+      generator
+          .generate('Use tool', model: ModelChoice.omniQ2, useAgent: true)
+          .drain<void>(),
+      throwsStateError,
+    );
+    await generator
+        .generate('Next', model: ModelChoice.omniQ2, useAgent: true)
+        .drain<void>();
+    expect(engine.requests.last[1].parts[1], isA<LlamaImageContent>());
+    expect(engine.requests.last.map((message) => message.content), [
+      contains('You can use these tools:'),
+      'Describe',
+      'Seen',
+      'Next',
+    ]);
+  });
 
   test(
     'offline agent rejects unknown tools and restores prior history',

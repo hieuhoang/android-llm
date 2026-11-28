@@ -45,9 +45,8 @@ after the agent finishes rather than streaming. The model may not reliably
 choose or use the tool, or accurately repeat its result; check the separately
 displayed calculator result. Once the model is downloaded, the agent and its time
 tool work without internet.
-Agent turns are text-only. Remove current attachments and clear the
-conversation or turn off the projector if it contains previous media; turning
-off the projector replaces previous media with text placeholders.
+Omni agent turns can include images and audio when the projector is enabled;
+tool use with media may be unreliable and requires additional memory.
 
 On Linux, the agent can also request one Gmail send per turn. The app uses
 the locally installed `gog` CLI and its configured default account and Gmail

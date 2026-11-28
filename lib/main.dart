@@ -126,8 +126,7 @@ class _PromptScreenState extends State<PromptScreen> {
         _recording ||
         (prompt.isEmpty && _attachments.isEmpty) ||
         ((_model == ModelChoice.qwen3 || !_loadProjector) &&
-            _attachments.isNotEmpty) ||
-        (_useAgent && _attachments.isNotEmpty)) {
+            _attachments.isNotEmpty)) {
       return;
     }
     final turn = _ConversationTurn(prompt, List.of(_attachments));
@@ -529,10 +528,6 @@ class _PromptScreenState extends State<PromptScreen> {
                     const Text(
                       'Remove attachments or enable the image/audio projector to send them.',
                     ),
-                  if (_useAgent && _attachments.isNotEmpty)
-                    const Text(
-                      'Remove attachments or turn off the offline agent to send them.',
-                    ),
                   const SizedBox(height: 12),
                   Text(
                     'Prompt',
@@ -610,8 +605,8 @@ class _PromptScreenState extends State<PromptScreen> {
                     title: const Text('Enable offline agent'),
                     subtitle: Text(
                       Platform.isLinux || Platform.isAndroid
-                          ? 'Text only. Can calculate, check the local time and send Gmail (requires internet). Clear the conversation or turn off the projector if it contains previous media.'
-                          : 'Text only. Can calculate and check the local date and time; replies appear after the agent finishes. Clear the conversation or turn off the projector if it contains previous media.',
+                          ? 'Can calculate, check the local time and send Gmail (requires internet).'
+                          : 'Can calculate and check the local date and time; replies appear after the agent finishes.',
                     ),
                     value: _useAgent,
                     onChanged: _busy
@@ -669,8 +664,7 @@ class _PromptScreenState extends State<PromptScreen> {
                             (_promptController.text.trim().isEmpty &&
                                 _attachments.isEmpty) ||
                             ((_model == ModelChoice.qwen3 || !_loadProjector) &&
-                                _attachments.isNotEmpty) ||
-                            (_useAgent && _attachments.isNotEmpty)
+                                _attachments.isNotEmpty)
                         ? null
                         : _generate,
                     child: const Text('Generate'),
