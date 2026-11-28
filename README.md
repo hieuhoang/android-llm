@@ -142,6 +142,11 @@ flutter run
 
 flutter pub get
 flutter build apk --debug
+flutter run -d adb-R5GL92GHEST-fYjLTF._adb-tls-connect._tcp
+
+flutter build apk --release
+flutter run --release -d adb-R5GL92GHEST-fYjLTF._adb-tls-connect._tcp
+
 
 Android, iOS and Linux desktop are scaffolded. Model storage is currently
 implemented for Android and Linux. Run the Linux desktop app with
