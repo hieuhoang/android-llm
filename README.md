@@ -82,12 +82,13 @@ Never put an OAuth client secret in the app.
 The Android build time and build type (`debug` or `release`) appear at the top of
 the app. They identify the compiled APK, not subsequent Flutter hot reloads.
 
-On Android 10 or later, the app downloads models from Hugging Face to
-the public Downloads folder using Android's Download Manager. It verifies each
-download's SHA-256 checksum once, then reuses that result unless the download or
-expected checksum changes. Later modifications to a verified file are not
-detected by checksum verification. Files are read directly; the app
-does not keep a private copy. Qwen3 is 639 MB; Omni's model and optional shared projector total about 2.92 GB
+On Android 10 or later, the app downloads models from Hugging Face using
+Android's Download Manager, then stores them in the publicly visible
+`Downloads/AndroidLLM` folder. Existing model files in that folder are reused
+without checksum verification. A newly downloaded model's SHA-256 checksum is
+verified once immediately after download; later modifications are not detected.
+Models are read directly from that folder; the app does not keep a private copy.
+Qwen3 is 639 MB; Omni's model and optional shared projector total about 2.92 GB
 (Q2), 3.64 GB (Q4), or 5.15 GB (Q8), and can exceed the tablet's available
 memory. Lower quantization saves memory but can reduce quality; Q4 and Q8 need
 substantially more memory than Q2. Downloads are retained when switching models,
