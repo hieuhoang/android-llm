@@ -24,6 +24,7 @@ import kotlin.concurrent.thread
 class MainActivity : FlutterActivity() {
     private val modelDescriptors = mutableMapOf<String, ParcelFileDescriptor>()
     private val verificationGeneration = AtomicInteger()
+    private val transferGeneration = AtomicInteger()
     private val preferences by lazy { getSharedPreferences("model_download", Context.MODE_PRIVATE) }
     private val downloads by lazy { getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager }
 
@@ -104,17 +105,30 @@ class MainActivity : FlutterActivity() {
                                         val cacheKey = "verified_$name"
                                         val verifiedDownload = "$uri:$expected"
                                         val pendingKey = pendingVerificationKey(name)
+                                        val migratedIdKey = migratedDownloadIdKey(name)
                                         var initialIdentity = identity()
                                         check(generation == verificationGeneration.get()) { "Model verification stopped." }
                                         val cached = preferences.getString(cacheKey, null)
+                                        val migratedId = preferences.getString(migratedIdKey, null)
+                                        val verifiedBeforeMigration = migratedId != null &&
+                                            (cached == "$migratedId:$expected" ||
+                                                cached?.startsWith("$migratedId:$expected:") == true)
                                         if (preferences.getString(pendingKey, null) != uri.toString()) {
                                             Log.i("ModelVerification", "Trusting existing model file: $name")
+                                            removeMigratedLegacySource(name)
                                             expected
-                                        } else if (cached == verifiedDownload) {
-                                            check(preferences.edit().remove(pendingKey).commit()) {
+                                        } else if (cached == verifiedDownload || verifiedBeforeMigration) {
+                                            check(
+                                                preferences.edit()
+                                                    .putString(cacheKey, verifiedDownload)
+                                                    .remove(pendingKey)
+                                                    .remove(migratedIdKey)
+                                                    .commit(),
+                                            ) {
                                                 "Could not save model verification."
                                             }
                                             Log.i("ModelVerification", "Reusing verified download: $name")
+                                            removeMigratedLegacySource(name)
                                             expected
                                         } else {
                                             check(preferences.edit().remove(cacheKey).commit()) { "Could not clear model verification." }
@@ -143,11 +157,13 @@ class MainActivity : FlutterActivity() {
                                                     preferences.edit()
                                                         .putString(cacheKey, verifiedDownload)
                                                         .remove(pendingKey)
+                                                        .remove(migratedIdKey)
                                                         .commit(),
                                                 ) {
                                                     "Could not save model verification."
                                                 }
                                                 Log.i("ModelVerification", "Verified download: $name")
+                                                removeMigratedLegacySource(name)
                                                 return@use actual
                                             }
                                             error("Model verification did not complete: $name.")
@@ -157,9 +173,10 @@ class MainActivity : FlutterActivity() {
                                 } catch (error: Exception) {
                                     if (error.message?.startsWith("Checksum mismatch") == true) {
                                         contentResolver.delete(uri, null, null)
+                                        removeMigratedLegacySource(name)
                                         preferences.edit()
-                                            .remove(uriPreferenceKey(name))
                                             .remove(pendingVerificationKey(name))
+                                            .remove(migratedDownloadIdKey(name))
                                             .remove("verified_$name")
                                             .apply()
                                     }
@@ -173,6 +190,7 @@ class MainActivity : FlutterActivity() {
                         }
                         "cancel" -> {
                             val name = requireNotNull(key)
+                            transferGeneration.incrementAndGet()
                             val id = preferences.getLong(preferenceKey(name), -1)
                             if (id != -1L &&
                                 downloadRow(id)?.get("status") != DownloadManager.STATUS_SUCCESSFUL
@@ -195,9 +213,10 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun preferenceKey(key: String) = if (key == "qwen3") "id" else "id_$key"
-    private fun uriPreferenceKey(key: String) = "uri_$key"
     private fun legacyUriPreferenceKey(key: String) = "legacy_uri_$key"
     private fun pendingVerificationKey(key: String) = "verify_pending_$key"
+    private fun migratedDownloadIdKey(key: String) = "migrated_download_id_$key"
+    private fun migratedLegacySourceKey(key: String) = "migrated_legacy_source_$key"
 
     private fun modelFilename(key: String): String = when (key) {
         "qwen3" -> "Qwen3-0.6B-Q8_0.gguf"
@@ -208,15 +227,20 @@ class MainActivity : FlutterActivity() {
         else -> throw IllegalArgumentException("Unknown model file: $key")
     }
 
-    private fun modelUri(key: String): Uri? {
-        val filename = modelFilename(key)
-        val uri = findPublicFile(filename, modelDirectory)
-        if (uri != null) {
-            preferences.edit().putString(uriPreferenceKey(key), uri.toString()).apply()
-            return uri
+    private fun modelUri(key: String): Uri? =
+        findPublicFile(modelFilename(key), modelDirectory)
+
+    private fun removeMigratedLegacySource(key: String) {
+        val source = preferences.getString(migratedLegacySourceKey(key), null) ?: return
+        try {
+            val removed = contentResolver.delete(Uri.parse(source), null, null)
+            if (removed == 0) {
+                Log.w("ModelDownloads", "Legacy model source was not removed: $source")
+            }
+            preferences.edit().remove(migratedLegacySourceKey(key)).apply()
+        } catch (error: Exception) {
+            Log.e("ModelDownloads", "Could not remove migrated model source: $source", error)
         }
-        preferences.edit().remove(uriPreferenceKey(key)).apply()
-        return null
     }
 
     private val modelDirectory = "${Environment.DIRECTORY_DOWNLOADS}/AndroidLLM/"
@@ -256,18 +280,25 @@ class MainActivity : FlutterActivity() {
             val existingId = preferences.getLong(prefKey, -1)
             if (existingId != -1L) downloads.remove(existingId)
             preferences.edit()
-                .putString(uriPreferenceKey(key), publicFile.toString())
                 .remove(legacyUriPreferenceKey(key))
                 .remove(prefKey)
                 .apply()
             return 0L
         }
-        preferences.edit().remove(uriPreferenceKey(key)).apply()
         val existing = preferences.getLong(prefKey, -1)
         if (existing != -1L) {
             val status = downloadRow(existing)
-            if (status != null && status["status"] != DownloadManager.STATUS_FAILED) return existing
-            if (status != null) downloads.remove(existing)
+            if (status != null && status["status"] != DownloadManager.STATUS_FAILED) {
+                if (status["status"] == DownloadManager.STATUS_SUCCESSFUL) return existing
+                val legacyFile = findPublicFile(
+                    filename,
+                    "${Environment.DIRECTORY_DOWNLOADS}/",
+                )
+                if (legacyFile == null) return existing
+                downloads.remove(existing)
+            } else if (status != null) {
+                downloads.remove(existing)
+            }
             preferences.edit().remove(prefKey).apply()
         }
         val legacyFile = findPublicFile(filename, "${Environment.DIRECTORY_DOWNLOADS}/")
@@ -292,7 +323,6 @@ class MainActivity : FlutterActivity() {
         val filename = modelFilename(key)
         val publicFile = findPublicFile(filename, modelDirectory)
         if (publicFile != null) {
-            preferences.edit().putString(uriPreferenceKey(key), publicFile.toString()).apply()
             val size = contentResolver.query(
                 publicFile,
                 arrayOf(MediaStore.Downloads.SIZE),
@@ -304,24 +334,27 @@ class MainActivity : FlutterActivity() {
             } ?: 0L
             return completedStatus(size)
         }
+        val id = preferences.getLong(preferenceKey(key), -1)
+        if (id != -1L) {
+            val row = downloadRow(id) ?: run {
+                preferences.edit().remove(preferenceKey(key)).apply()
+                null
+            }
+            if (row != null) {
+                if (row["status"] == DownloadManager.STATUS_SUCCESSFUL) {
+                    copyToModelDirectory(key, filename, downloadId = id)
+                    return completedStatus(modelFileSize(requireNotNull(modelUri(key))))
+                }
+                return row
+            }
+        }
         val legacyUri = preferences.getString(legacyUriPreferenceKey(key), null)?.let(Uri::parse)
             ?: findPublicFile(filename, "${Environment.DIRECTORY_DOWNLOADS}/")
         if (legacyUri != null) {
             copyToModelDirectory(key, filename, legacySource = legacyUri)
-            val size = modelFileSize(requireNotNull(modelUri(key)))
-            return completedStatus(size)
-        }
-        val id = preferences.getLong(preferenceKey(key), -1)
-        if (id == -1L) return null
-        val row = downloadRow(id) ?: run {
-            preferences.edit().remove(preferenceKey(key)).apply()
-            return null
-        }
-        if (row["status"] == DownloadManager.STATUS_SUCCESSFUL) {
-            copyToModelDirectory(key, filename, downloadId = id)
             return completedStatus(modelFileSize(requireNotNull(modelUri(key))))
         }
-        return row
+        return null
     }
 
     private fun downloadRow(id: Long): Map<String, Any>? {
@@ -365,9 +398,9 @@ class MainActivity : FlutterActivity() {
         downloadId: Long? = null,
         legacySource: Uri? = null,
     ) {
+        val generation = transferGeneration.get()
         findPublicFile(filename, modelDirectory)?.let { existing ->
             preferences.edit()
-                .putString(uriPreferenceKey(key), existing.toString())
                 .remove(legacyUriPreferenceKey(key))
                 .apply()
             if (downloadId != null) {
@@ -399,14 +432,29 @@ class MainActivity : FlutterActivity() {
                 val output = requireNotNull(contentResolver.openOutputStream(destination, "w")) {
                     "Could not write public model file: $filename"
                 }
-                output.use { input.copyTo(it, 256 * 1024) }
+                output.use {
+                    val buffer = ByteArray(256 * 1024)
+                    while (true) {
+                        check(generation == transferGeneration.get()) { "Model transfer stopped." }
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        it.write(buffer, 0, count)
+                    }
+                }
             }
-            check(
-                preferences.edit()
-                    .putString(uriPreferenceKey(key), destination.toString())
-                    .putString(pendingVerificationKey(key), destination.toString())
-                    .commit(),
-            ) { "Could not save model file state." }
+            check(generation == transferGeneration.get()) { "Model transfer stopped." }
+            val editor = preferences.edit()
+                .putString(pendingVerificationKey(key), destination.toString())
+            if (legacySource != null) {
+                editor.putString(migratedLegacySourceKey(key), legacySource.toString())
+            }
+            if (downloadId != null) {
+                val oldVerification = preferences.getString("verified_$key", null)
+                if (oldVerification?.startsWith("$downloadId:") == true) {
+                    editor.putString(migratedDownloadIdKey(key), downloadId.toString())
+                }
+            }
+            check(editor.commit()) { "Could not save model file state." }
             val published = contentResolver.update(
                 destination,
                 ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) },
@@ -414,18 +462,18 @@ class MainActivity : FlutterActivity() {
                 null,
             )
             check(published == 1) { "Could not publish model file: $filename" }
-            if (downloadId != null) {
-                downloads.remove(downloadId)
-                check(preferences.edit().remove(preferenceKey(key)).commit()) {
-                    "Could not clear completed download state."
-                }
-            }
-            check(preferences.edit().remove(legacyUriPreferenceKey(key)).commit()) {
-                "Could not clear migrated model state."
-            }
         } catch (error: Exception) {
             contentResolver.delete(destination, null, null)
             throw error
+        }
+        if (downloadId != null) {
+            downloads.remove(downloadId)
+            check(preferences.edit().remove(preferenceKey(key)).commit()) {
+                "Could not clear completed download state."
+            }
+        }
+        check(preferences.edit().remove(legacyUriPreferenceKey(key)).commit()) {
+            "Could not clear migrated model state."
         }
     }
 
