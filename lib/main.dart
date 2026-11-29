@@ -428,7 +428,7 @@ class _PromptScreenState extends State<PromptScreen> {
                       final text = snapshot.hasError
                           ? 'Build time unavailable: ${snapshot.error}'
                           : snapshot.hasData
-                          ? 'Built: ${snapshot.data!.timestamp.toString().split('.').first} (${snapshot.data!.buildType} build)'
+                          ? 'Built: ${snapshot.data!.timestamp.toString().split('.').first} (${snapshot.data!.buildType})'
                           : 'Reading build time...';
                       return Text(text, key: const Key('build-time'));
                     },

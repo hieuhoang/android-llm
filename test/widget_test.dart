@@ -592,7 +592,7 @@ void main() {
       4,
       5,
     ).toLocal().toString().split('.').first;
-    expect(find.text('Built: $localBuildTime (debug build)'), findsOneWidget);
+    expect(find.text('Built: $localBuildTime (debug)'), findsOneWidget);
     final button = find.widgetWithText(FilledButton, 'Generate');
     expect(tester.widget<FilledButton>(button).onPressed, isNull);
     await tester.enterText(find.byKey(const Key('prompt-input')), '   ');
