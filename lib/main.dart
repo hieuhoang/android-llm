@@ -92,13 +92,17 @@ class _PromptScreenState extends State<PromptScreen> {
   double? _progress;
   String? _stopError;
   static const _buildInfo = MethodChannel('llm_text_app/build_info');
-  final Future<DateTime> _buildTimestamp = _buildInfo
-      .invokeMethod<String>('buildTimestamp')
-      .then((timestamp) {
-        if (timestamp == null || timestamp.isEmpty) {
+  final Future<({DateTime timestamp, String buildType})> _buildInfoFuture =
+      _buildInfo.invokeMapMethod<String, String>('buildInfo').then((info) {
+        final timestamp = info?['timestamp'];
+        final buildType = info?['buildType'];
+        if (timestamp == null || timestamp.isEmpty || buildType == null) {
           throw StateError('Android did not provide a build time.');
         }
-        return DateTime.parse(timestamp).toLocal();
+        return (
+          timestamp: DateTime.parse(timestamp).toLocal(),
+          buildType: buildType,
+        );
       });
 
   @override
@@ -418,13 +422,13 @@ class _PromptScreenState extends State<PromptScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  FutureBuilder<DateTime>(
-                    future: _buildTimestamp,
+                  FutureBuilder<({DateTime timestamp, String buildType})>(
+                    future: _buildInfoFuture,
                     builder: (context, snapshot) {
                       final text = snapshot.hasError
                           ? 'Build time unavailable: ${snapshot.error}'
                           : snapshot.hasData
-                          ? 'Built: ${snapshot.data.toString().split('.').first} (local time)'
+                          ? 'Built: ${snapshot.data!.timestamp.toString().split('.').first} (${snapshot.data!.buildType} build)'
                           : 'Reading build time...';
                       return Text(text, key: const Key('build-time'));
                     },

@@ -153,7 +153,9 @@ void main() {
   setUp(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(buildChannel, (call) async {
-          if (call.method == 'buildTimestamp') return '2026-01-02T03:04:05Z';
+          if (call.method == 'buildInfo') {
+            return {'timestamp': '2026-01-02T03:04:05Z', 'buildType': 'debug'};
+          }
           throw MissingPluginException();
         });
   });
@@ -590,7 +592,7 @@ void main() {
       4,
       5,
     ).toLocal().toString().split('.').first;
-    expect(find.text('Built: $localBuildTime (local time)'), findsOneWidget);
+    expect(find.text('Built: $localBuildTime (debug build)'), findsOneWidget);
     final button = find.widgetWithText(FilledButton, 'Generate');
     expect(tester.widget<FilledButton>(button).onPressed, isNull);
     await tester.enterText(find.byKey(const Key('prompt-input')), '   ');

@@ -28,7 +28,12 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "llm_text_app/build_info")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "buildTimestamp" -> result.success(BuildConfig.BUILD_TIMESTAMP)
+                    "buildInfo" -> result.success(
+                        mapOf(
+                            "timestamp" to BuildConfig.BUILD_TIMESTAMP,
+                            "buildType" to BuildConfig.BUILD_TYPE,
+                        ),
+                    )
                     "keepScreenOn" -> {
                         if (call.arguments == true) {
                             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

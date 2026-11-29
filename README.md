@@ -79,8 +79,8 @@ signing certificate used to distribute the app. For the default debug key, get
 its SHA-1 with `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`.
 Never put an OAuth client secret in the app.
 
-The Android build time appears at the top of the app in local time. It identifies the
-compiled APK, not subsequent Flutter hot reloads.
+The Android build time and build type (debug or release) appear at the top of
+the app. They identify the compiled APK, not subsequent Flutter hot reloads.
 
 On Android 10 or later, the app downloads models from Hugging Face to
 the public Downloads folder using Android's Download Manager. It verifies each
