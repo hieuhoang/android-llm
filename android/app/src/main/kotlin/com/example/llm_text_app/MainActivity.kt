@@ -4,6 +4,7 @@ import android.app.DownloadManager
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -30,6 +31,28 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "llm_text_app/whatsapp")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "send") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                try {
+                    val phone = requireNotNull(call.argument<String>("phone"))
+                    val text = requireNotNull(call.argument<String>("body"))
+                    require(Regex("^[1-9][0-9]{7,14}$").matches(phone)) {
+                        "Invalid international phone number."
+                    }
+                    val uri = Uri.parse("https://wa.me/$phone?text=${Uri.encode(text)}")
+                    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    startActivity(intent)
+                    result.success(mapOf("status" to "opened"))
+                } catch (error: Exception) {
+                    result.error("whatsapp_send", error.message, null)
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "llm_text_app/build_info")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

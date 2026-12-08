@@ -48,6 +48,11 @@ tool work without internet.
 Omni agent turns can include images and audio when the projector is enabled;
 tool use with media may be unreliable and requires additional memory.
 
+On Android, the agent can open WhatsApp with a prefilled message for an
+international phone number. It does not send the message automatically; WhatsApp
+opens for the user to review and send it. The recipient and message are shown
+for confirmation by default.
+
 On Linux, the agent can also request one Gmail send per turn. The app uses
 the locally installed `gog` CLI and its configured default account and Gmail
 authorization; it looks for `~/go/bin/gog` first, then `gog` on PATH. The

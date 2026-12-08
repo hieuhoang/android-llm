@@ -5,6 +5,16 @@ import 'package:llamadart/llamadart.dart';
 import 'gmail_sender.dart';
 
 typedef EmailRequest = Future<Map<String, String>> Function(GmailDraft draft);
+typedef WhatsAppRequest = Future<Map<String, String>> Function(
+  WhatsAppDraft draft,
+);
+
+class WhatsAppDraft {
+  const WhatsAppDraft({required this.phone, required this.body});
+
+  final String phone;
+  final String body;
+}
 
 class Calculation {
   const Calculation(this.left, this.operator, this.right, this.result);
@@ -73,6 +83,24 @@ class LocalAgent {
     ],
   );
 
+  static final _whatsAppTool = ToolDefinition(
+    name: 'whatsapp_send',
+    description: 'Open WhatsApp with a prefilled message for a phone number. Supply an international phone number and a plain-text message.',
+    parameters: [
+      ToolParam.string(
+        'phone',
+        description:
+            'International phone number with country code, digits only',
+        required: true,
+      ),
+      ToolParam.string(
+        'body',
+        description: 'Plain-text WhatsApp message',
+        required: true,
+      ),
+    ],
+  );
+
   Future<LlamaToolLoopResult> run(
     ChatSession session,
     List<LlamaContentPart> parts, {
@@ -82,12 +110,15 @@ class LocalAgent {
     required bool Function() isCancelled,
     EmailRequest? onEmailRequest,
     void Function(Calculation)? onCalculation,
+    WhatsAppRequest? onWhatsAppRequest,
   }) async {
     var emailRequested = false;
+    var whatsAppRequested = false;
     final availableTools = [
       ...tools,
       _calculatorTool,
       if (onEmailRequest != null) _gmailTool,
+      if (onWhatsAppRequest != null) _whatsAppTool,
     ];
     final previousSystemPrompt = session.systemPrompt;
     if (genericToolPrompt) {
@@ -128,6 +159,17 @@ class LocalAgent {
             final draft = _emailDraft(arguments);
             if (isCancelled()) throw StateError('Agent stopped.');
             return await onEmailRequest(draft);
+          }
+          if (call.name == 'whatsapp_send' && onWhatsAppRequest != null) {
+            if (whatsAppRequested) {
+              throw StateError(
+                'Only one WhatsApp message may be requested per turn.',
+              );
+            }
+            whatsAppRequested = true;
+            final draft = _whatsAppDraft(arguments);
+            if (isCancelled()) throw StateError('Agent stopped.');
+            return await onWhatsAppRequest(draft);
           }
           if (call.name != 'get_current_time') {
             throw StateError('Unknown agent tool: ${call.name}.');
@@ -205,5 +247,22 @@ class LocalAgent {
       );
     }
     return GmailDraft(to: to, subject: subject, body: body);
+  }
+
+  WhatsAppDraft _whatsAppDraft(Map arguments) {
+    final phone = arguments['phone'];
+    final body = arguments['body'];
+    if (arguments.length != 2 ||
+        phone is! String ||
+        !RegExp(r'^[1-9][0-9]{7,14}$').hasMatch(phone) ||
+        body is! String ||
+        body.trim().isEmpty ||
+        body.length > 4000 ||
+        body.contains('\x00')) {
+      throw const FormatException(
+        'Expected an 8-15 digit international phone number and a nonempty message.',
+      );
+    }
+    return WhatsAppDraft(phone: phone, body: body);
   }
 }
