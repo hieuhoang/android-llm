@@ -338,9 +338,35 @@ void main() {
     },
   );
 
+  test('agent normalizes formatted WhatsApp phone numbers', () async {
+    for (final arguments in [
+      '{"phone":"+84 901 234 567","body":"Hi"}',
+      '{"phone":"00-84-901-234-567","body":"Hi"}',
+      '{"number":"84901234567","message":"Hi"}',
+    ]) {
+      final engine = RecordingEngine()
+        ..tokensPerMessage = 50
+        ..replies.addAll(['', 'Opened WhatsApp'])
+        ..toolCalls.add([toolCall('whatsapp_send', arguments)]);
+      WhatsAppDraft? draft;
+      await LocalTextGenerator(engine: engine)
+          .generate(
+            'WhatsApp',
+            useAgent: true,
+            onWhatsAppRequest: (value) async {
+              draft = value;
+              return {'status': 'opened'};
+            },
+          )
+          .drain<void>();
+      expect(draft?.phone, '84901234567');
+      expect(draft?.body, 'Hi');
+    }
+  });
+
   test('agent rejects malformed WhatsApp requests', () async {
     for (final arguments in [
-      '{"phone":"+84901234567","body":"Hi"}',
+      '{"phone":"Mom","body":"Hi"}',
       '{"phone":"84901234567","body":"x","extra":"x"}',
       '{"phone":"01234567","body":"Hi"}',
     ]) {

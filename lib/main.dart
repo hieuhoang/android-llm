@@ -92,6 +92,7 @@ class _PromptScreenState extends State<PromptScreen> {
   bool _downsizeImages = true;
   bool _cancelled = false;
   bool _sendingEmail = false;
+  bool _sendingWhatsApp = false;
   double? _progress;
   String? _stopError;
   static const _buildInfo = MethodChannel('llm_text_app/build_info');
@@ -283,7 +284,7 @@ class _PromptScreenState extends State<PromptScreen> {
               ),
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Open WhatsApp'),
+                child: const Text('Send WhatsApp'),
               ),
             ],
           ),
@@ -297,29 +298,44 @@ class _PromptScreenState extends State<PromptScreen> {
       }
     }
     setState(() {
-      _status = 'Opening WhatsApp...';
-      turn.whatsAppOutcome =
-          'Opening WhatsApp for ${draft.phone}. Send in WhatsApp to complete.';
+      _sendingWhatsApp = true;
+      _status = 'Sending WhatsApp message...';
+      turn.whatsAppOutcome = 'Sending WhatsApp message to ${draft.phone}...';
     });
     try {
       final result = await _whatsApp.invokeMapMethod<String, dynamic>('send', {
         'phone': draft.phone,
         'body': draft.body,
       });
+      if (result?['status'] != 'submitted') {
+        throw StateError('WhatsApp did not confirm that Send was pressed.');
+      }
       if (mounted) {
         setState(
           () => turn.whatsAppOutcome =
-              'WhatsApp opened for ${draft.phone}. Send in WhatsApp to complete.',
+              'WhatsApp Send pressed for ${draft.phone}. Check WhatsApp for delivery.',
         );
       }
-      return result?.cast<String, String>() ?? {'status': 'opened'};
+      return {'status': 'submitted'};
+    } catch (error) {
+      if (mounted) {
+        setState(() => turn.whatsAppOutcome = 'WhatsApp send error: $error');
+      }
+      rethrow;
+    } finally {
+      if (mounted) setState(() => _sendingWhatsApp = false);
+    }
+  }
+
+  Future<void> _openWhatsAppSettings() async {
+    try {
+      await _whatsApp.invokeMethod<void>('openSettings');
     } catch (error) {
       if (mounted) {
         setState(
-          () => turn.whatsAppOutcome = 'Could not open WhatsApp: $error',
+          () => _status = 'Could not open accessibility settings: $error',
         );
       }
-      rethrow;
     }
   }
 
@@ -477,6 +493,7 @@ class _PromptScreenState extends State<PromptScreen> {
       _status = 'Stopping...';
     });
     try {
+      if (_sendingWhatsApp) await _whatsApp.invokeMethod<void>('cancel');
       await _generator.cancel();
     } catch (error) {
       if (mounted) {
@@ -687,8 +704,10 @@ class _PromptScreenState extends State<PromptScreen> {
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Enable offline agent'),
                     subtitle: Text(
-                      Platform.isLinux || Platform.isAndroid
-                          ? 'Can calculate, check the local time, send Gmail and open WhatsApp messages.'
+                      Platform.isAndroid
+                          ? 'Can calculate, check the local time, send Gmail and send WhatsApp messages.'
+                          : Platform.isLinux
+                          ? 'Can calculate, check the local time and send Gmail (requires internet).'
                           : 'Can calculate and check the local date and time; replies appear after the agent finishes.',
                     ),
                     value: _useAgent,
@@ -718,9 +737,9 @@ class _PromptScreenState extends State<PromptScreen> {
                     CheckboxListTile(
                       key: const Key('confirm-whatsapp-checkbox'),
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Confirm before opening WhatsApp'),
+                      title: const Text('Confirm before sending WhatsApp'),
                       subtitle: const Text(
-                        'Review the recipient and message before WhatsApp opens.',
+                        'Review the recipient and message before sending.',
                       ),
                       value: _confirmWhatsApp,
                       onChanged: _busy
@@ -729,6 +748,11 @@ class _PromptScreenState extends State<PromptScreen> {
                               _confirmWhatsApp = value ?? true;
                             }),
                       controlAffinity: ListTileControlAffinity.leading,
+                    ),
+                  if (Platform.isAndroid)
+                    TextButton(
+                      onPressed: _busy ? null : _openWhatsAppSettings,
+                      child: const Text('Set up WhatsApp accessibility'),
                     ),
                   CheckboxListTile(
                     key: const Key('reasoning-checkbox'),

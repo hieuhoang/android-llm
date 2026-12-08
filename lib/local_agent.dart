@@ -85,12 +85,11 @@ class LocalAgent {
 
   static final _whatsAppTool = ToolDefinition(
     name: 'whatsapp_send',
-    description: 'Open WhatsApp with a prefilled message for a phone number. Supply an international phone number and a plain-text message.',
+    description: 'Send a WhatsApp message to a phone number. Supply the international phone number with country code and a plain-text message. Use digits only for the phone number. A submitted result does not confirm delivery.',
     parameters: [
       ToolParam.string(
         'phone',
-        description:
-            'International phone number with country code, digits only',
+        description: 'International phone number with country code, for example 84901234567',
         required: true,
       ),
       ToolParam.string(
@@ -250,17 +249,34 @@ class LocalAgent {
   }
 
   WhatsAppDraft _whatsAppDraft(Map arguments) {
-    final phone = arguments['phone'];
-    final body = arguments['body'];
-    if (arguments.length != 2 ||
-        phone is! String ||
-        !RegExp(r'^[1-9][0-9]{7,14}$').hasMatch(phone) ||
-        body is! String ||
+    final hasPhone =
+        arguments.containsKey('phone') || arguments.containsKey('number');
+    final hasBody =
+        arguments.containsKey('body') || arguments.containsKey('message');
+    if (arguments.length != 2 || !hasPhone || !hasBody) {
+      throw const FormatException(
+        'Expected an 8-15 digit international phone number and a nonempty message.',
+      );
+    }
+    final phoneValue = arguments['phone'] ?? arguments['number'];
+    final bodyValue = arguments['body'] ?? arguments['message'];
+    if (phoneValue is! String || bodyValue is! String) {
+      throw const FormatException(
+        'Expected an 8-15 digit international phone number and a nonempty message.',
+      );
+    }
+    var phone = phoneValue.trim();
+    phone = phone.replaceFirst(RegExp(r'^00'), '');
+    phone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    final body = bodyValue;
+    if (phone.length < 8 ||
+        phone.length > 15 ||
+        !RegExp(r'^[1-9][0-9]*$').hasMatch(phone) ||
         body.trim().isEmpty ||
         body.length > 4000 ||
         body.contains('\x00')) {
       throw const FormatException(
-        'Expected an 8-15 digit international phone number and a nonempty message.',
+        'Expected an 8-15 digit international phone number, including its country code, and a nonempty message.',
       );
     }
     return WhatsAppDraft(phone: phone, body: body);
