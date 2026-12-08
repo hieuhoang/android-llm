@@ -79,7 +79,7 @@ For app maintainers: the public web OAuth client ID is in
 enabled and the `https://www.googleapis.com/auth/gmail.send` scope configured.
 While the app is in Testing, accounts must be added as test users; public
 distribution may require Google's OAuth verification. Register an Android OAuth
-client in the same project for package `com.example.llm_text_app` and each
+client in the same project for package `uk.co.hoang.hieu.llm_app` and each
 signing certificate used to distribute the app. For the default debug key, get
 its SHA-1 with `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`.
 Never put an OAuth client secret in the app.
@@ -87,12 +87,14 @@ Never put an OAuth client secret in the app.
 The Android build time and build type (`debug` or `release`) appear at the top of
 the app. They identify the compiled APK, not subsequent Flutter hot reloads.
 
-On Android 10 or later, the app downloads models from Hugging Face using
-Android's Download Manager, then stores them in the publicly visible
-`Downloads/AndroidLLM` folder. Existing model files in that folder are reused
-without checksum verification. A newly downloaded model's SHA-256 checksum is
-verified once immediately after download; later modifications are not detected.
-Models are read directly from that folder; the app does not keep a private copy.
+On Android, the app downloads models from Hugging Face using Android's Download
+Manager, then stores them in its public app-specific media directory at
+`Android/media/uk.co.hoang.hieu.llm_app`. The files are scoped to this app but
+visible in shared storage. Existing model files there are reused without
+checksum verification. A newly downloaded model's SHA-256 checksum is verified
+once immediately after download; later modifications are not detected. Legacy
+model files in the public Downloads folder are migrated into app-specific media
+storage on use.
 Qwen3 is 639 MB; Omni's model and optional shared projector total about 2.92 GB
 (Q2), 3.64 GB (Q4), or 5.15 GB (Q8), and can exceed the tablet's available
 memory. Lower quantization saves memory but can reduce quality; Q4 and Q8 need
