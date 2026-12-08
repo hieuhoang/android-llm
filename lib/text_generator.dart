@@ -50,7 +50,6 @@ abstract interface class TextGenerator {
     bool loadProjector = true,
     bool useAgent = false,
     EmailRequest? onEmailRequest,
-    WhatsAppRequest? onWhatsAppRequest,
     void Function(Calculation)? onCalculation,
   });
   void clearHistory();
@@ -271,7 +270,6 @@ class LocalTextGenerator implements TextGenerator {
     bool loadProjector = true,
     bool useAgent = false,
     EmailRequest? onEmailRequest,
-    WhatsAppRequest? onWhatsAppRequest,
     void Function(Calculation)? onCalculation,
   }) async* {
     final withProjector = model != ModelChoice.qwen3 && loadProjector;
@@ -328,7 +326,6 @@ class LocalTextGenerator implements TextGenerator {
           params: params,
           isCancelled: () => _cancelled,
           onEmailRequest: onEmailRequest,
-          onWhatsAppRequest: onWhatsAppRequest,
           onCalculation: onCalculation,
         );
         restorePreviousHistory = result.rolledBack;

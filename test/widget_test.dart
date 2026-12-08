@@ -50,7 +50,6 @@ class FakeGenerator implements TextGenerator {
   bool? generationProjector;
   bool? useAgent;
   EmailRequest? emailRequest;
-  WhatsAppRequest? whatsAppRequest;
   void Function(Calculation)? onCalculation;
   List<PromptAttachment>? attachments;
   bool cancelled = false;
@@ -81,7 +80,6 @@ class FakeGenerator implements TextGenerator {
     bool loadProjector = true,
     bool useAgent = false,
     EmailRequest? onEmailRequest,
-    WhatsAppRequest? onWhatsAppRequest,
     void Function(Calculation)? onCalculation,
   }) {
     this.prompt = prompt;
@@ -91,7 +89,6 @@ class FakeGenerator implements TextGenerator {
     generationProjector = loadProjector;
     this.useAgent = useAgent;
     emailRequest = onEmailRequest;
-    whatsAppRequest = onWhatsAppRequest;
     this.onCalculation = onCalculation;
     output = StreamController<GenerationChunk>();
     return output!.stream;

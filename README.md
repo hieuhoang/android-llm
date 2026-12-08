@@ -48,20 +48,6 @@ tool work without internet.
 Omni agent turns can include images and audio when the projector is enabled;
 tool use with media may be unreliable and requires additional memory.
 
-On Android, the agent can send a WhatsApp message to an international phone
-number. Use **Set up WhatsApp accessibility** to enable **WhatsApp message
-sender** in Android's accessibility settings. The service can read WhatsApp
-screen content and is used only while a send is pending. Android may require
-allowing restricted settings for a sideloaded app before the service can be
-enabled. The recipient and
-message are shown for confirmation by default; the setting resets when the app
-restarts. The app opens the installed personal WhatsApp app and presses Send only
-if it can verify both the displayed recipient number and the message. If
-WhatsApp displays a saved contact name instead of the number, verification fails
-and the message is not automatically sent. WhatsApp UI changes may also prevent
-sending. The app reports when Send was pressed, not whether the message was
-delivered; check the WhatsApp chat before retrying an uncertain outcome.
-
 On Linux, the agent can also request one Gmail send per turn. The app uses
 the locally installed `gog` CLI and its configured default account and Gmail
 authorization; it looks for `~/go/bin/gog` first, then `gog` on PATH. The
